@@ -24,7 +24,8 @@ import java.net.URI;
 
 /**
  * REST controller exposing endpoints for Vehicle fleet management operations.
- * Implements CRUD endpoints, pagination, and Bean Validation integration.
+ * Implements CRUD endpoints, server-side search, multi-criteria filtering, sorting,
+ * pagination, and driver assignment integration.
  */
 @RestController
 @RequestMapping({"/vehicles", "/api/v1/vehicles"})
@@ -41,18 +42,17 @@ public class VehicleController {
     }
 
     /**
-     * Retrieves a paginated list of vehicles.
-     *
-     * @param page zero-based page index (defaults to 0)
-     * @param size page size (defaults to 10)
-     * @param sort optional sort parameter, format: "property,direction" (e.g. "id,asc")
-     * @return 200 OK with Page of VehicleResponse
+     * Retrieves a paginated list of vehicles with server-side search, filtering, and sorting.
      */
     @GetMapping
     public ResponseEntity<Page<VehicleResponse>> getVehicles(
             @RequestParam(name = "page", defaultValue = "" + DEFAULT_PAGE) int page,
             @RequestParam(name = "size", defaultValue = "" + DEFAULT_SIZE) int size,
-            @RequestParam(name = "sort", defaultValue = "id,asc") String sort
+            @RequestParam(name = "sort", defaultValue = "id,asc") String sort,
+            @RequestParam(name = "search", required = false) String search,
+            @RequestParam(name = "type", required = false) String type,
+            @RequestParam(name = "status", required = false) String status,
+            @RequestParam(name = "driverId", required = false) Long driverId
     ) {
         if (page < 0) {
             throw new IllegalArgumentException("Page index must not be less than zero.");
@@ -66,15 +66,12 @@ public class VehicleController {
 
         Sort sortSpec = parseSort(sort);
         Pageable pageable = PageRequest.of(page, size, sortSpec);
-        Page<VehicleResponse> vehicles = vehicleService.getVehicles(pageable);
+        Page<VehicleResponse> vehicles = vehicleService.getVehicles(pageable, search, type, status, driverId);
         return ResponseEntity.ok(vehicles);
     }
 
     /**
      * Retrieves a single vehicle by its identifier.
-     *
-     * @param id the vehicle ID
-     * @return 200 OK with VehicleResponse, or 404 Not Found
      */
     @GetMapping("/{id}")
     public ResponseEntity<VehicleResponse> getVehicleById(@PathVariable Long id) {
@@ -84,9 +81,6 @@ public class VehicleController {
 
     /**
      * Creates a new vehicle record.
-     *
-     * @param request the validated vehicle creation request
-     * @return 201 Created with the created VehicleResponse
      */
     @PostMapping
     public ResponseEntity<VehicleResponse> createVehicle(@Valid @RequestBody VehicleRequest request) {
@@ -100,10 +94,6 @@ public class VehicleController {
 
     /**
      * Updates an existing vehicle record.
-     *
-     * @param id the vehicle ID
-     * @param request the validated vehicle update request
-     * @return 200 OK with the updated VehicleResponse
      */
     @PutMapping("/{id}")
     public ResponseEntity<VehicleResponse> updateVehicle(
@@ -115,10 +105,28 @@ public class VehicleController {
     }
 
     /**
+     * Assigns a driver to a vehicle.
+     */
+    @PostMapping("/{id}/assign-driver/{driverId}")
+    public ResponseEntity<VehicleResponse> assignDriver(
+            @PathVariable Long id,
+            @PathVariable Long driverId
+    ) {
+        VehicleResponse updated = vehicleService.assignDriver(id, driverId);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
+     * Unassigns driver from vehicle.
+     */
+    @PostMapping("/{id}/unassign-driver")
+    public ResponseEntity<VehicleResponse> unassignDriver(@PathVariable Long id) {
+        VehicleResponse updated = vehicleService.unassignDriver(id);
+        return ResponseEntity.ok(updated);
+    }
+
+    /**
      * Deletes a vehicle record by its identifier.
-     *
-     * @param id the vehicle ID
-     * @return 204 No Content
      */
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteVehicle(@PathVariable Long id) {

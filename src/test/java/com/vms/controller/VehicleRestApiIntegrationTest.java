@@ -50,11 +50,22 @@ class VehicleRestApiIntegrationTest {
     @Autowired
     private VehicleRepository vehicleRepository;
 
+    @Autowired
+    private com.vms.repository.DriverRepository driverRepository;
+
+    @Autowired
+    private com.vms.repository.VehicleDocumentRepository vehicleDocumentRepository;
+
+    @Autowired
+    private com.vms.repository.MaintenanceRecordRepository maintenanceRecordRepository;
+
     private String authToken;
 
     @BeforeEach
     void setUp() throws Exception {
         // Ensure a clean database state for each test to guarantee repeatability and independence
+        maintenanceRecordRepository.deleteAll();
+        vehicleDocumentRepository.deleteAll();
         vehicleRepository.deleteAll();
 
         // Obtain real JWT bearer token via the authentication endpoint

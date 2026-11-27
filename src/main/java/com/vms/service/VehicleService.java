@@ -2,31 +2,46 @@ package com.vms.service;
 
 import com.vms.dto.VehicleRequest;
 import com.vms.dto.VehicleResponse;
+import com.vms.entity.Driver;
 import com.vms.entity.Vehicle;
 import com.vms.exception.DuplicateVehicleNumberException;
 import com.vms.exception.ResourceNotFoundException;
+import com.vms.repository.DriverRepository;
 import com.vms.repository.VehicleRepository;
+import jakarta.persistence.criteria.Predicate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
  * Service managing vehicle lifecycle, business rule validations, and data persistence.
- * Enforces business logic such as duplicate vehicle number prevention and safe DTO transformation.
+ * Enforces business logic such as duplicate vehicle number prevention, safe DTO transformation,
+ * driver assignment, and dynamic server-side search, filtering, and sorting.
  */
 @Service
 @Transactional
 public class VehicleService {
 
     private final VehicleRepository vehicleRepository;
+    private final DriverRepository driverRepository;
+    private final com.vms.repository.VehicleDocumentRepository vehicleDocumentRepository;
+    private final com.vms.repository.MaintenanceRecordRepository maintenanceRecordRepository;
 
-    public VehicleService(VehicleRepository vehicleRepository) {
+    public VehicleService(VehicleRepository vehicleRepository,
+                          DriverRepository driverRepository,
+                          com.vms.repository.VehicleDocumentRepository vehicleDocumentRepository,
+                          com.vms.repository.MaintenanceRecordRepository maintenanceRecordRepository) {
         this.vehicleRepository = vehicleRepository;
+        this.driverRepository = driverRepository;
+        this.vehicleDocumentRepository = vehicleDocumentRepository;
+        this.maintenanceRecordRepository = maintenanceRecordRepository;
     }
 
     /**
@@ -46,13 +61,19 @@ public class VehicleService {
             );
         }
 
+        Driver driver = null;
+        if (request.getDriverId() != null) {
+            driver = driverRepository.findById(request.getDriverId()).orElse(null);
+        }
+
         Vehicle vehicle = new Vehicle(
                 vehicleNumber,
                 sanitize(request.getCompany()),
                 sanitize(request.getType()),
                 sanitize(request.getBrand()),
                 sanitize(request.getModel()),
-                sanitize(request.getStatus())
+                normalizeStatus(request.getStatus()),
+                driver
         );
 
         Vehicle saved = vehicleRepository.save(vehicle);
@@ -62,7 +83,6 @@ public class VehicleService {
     /**
      * Updates an existing vehicle's information.
      * Rejects the update if the vehicle number is in use by another vehicle.
-     * Allowing an update if the vehicle number matches the target vehicle's own current number.
      *
      * @param id the ID of the vehicle to update
      * @param request the updated vehicle details
@@ -88,18 +108,45 @@ public class VehicleService {
         existingVehicle.setType(sanitize(request.getType()));
         existingVehicle.setBrand(sanitize(request.getBrand()));
         existingVehicle.setModel(sanitize(request.getModel()));
-        existingVehicle.setStatus(sanitize(request.getStatus()));
+        existingVehicle.setStatus(normalizeStatus(request.getStatus()));
+
+        if (request.getDriverId() != null) {
+            Driver driver = driverRepository.findById(request.getDriverId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Driver not found with ID: " + request.getDriverId()));
+            existingVehicle.setDriver(driver);
+        }
 
         Vehicle updated = vehicleRepository.save(existingVehicle);
         return VehicleResponse.fromEntity(updated);
     }
 
     /**
+     * Assigns a driver to a vehicle.
+     */
+    public VehicleResponse assignDriver(Long vehicleId, Long driverId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + vehicleId));
+        Driver driver = driverRepository.findById(driverId)
+                .orElseThrow(() -> new ResourceNotFoundException("Driver not found with ID: " + driverId));
+
+        vehicle.setDriver(driver);
+        Vehicle updated = vehicleRepository.save(vehicle);
+        return VehicleResponse.fromEntity(updated);
+    }
+
+    /**
+     * Unassigns driver from vehicle.
+     */
+    public VehicleResponse unassignDriver(Long vehicleId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + vehicleId));
+        vehicle.setDriver(null);
+        Vehicle updated = vehicleRepository.save(vehicle);
+        return VehicleResponse.fromEntity(updated);
+    }
+
+    /**
      * Retrieves a vehicle by its unique ID.
-     *
-     * @param id the ID of the vehicle
-     * @return the VehicleResponse DTO
-     * @throws ResourceNotFoundException if no vehicle exists with the given ID
      */
     @Transactional(readOnly = true)
     public VehicleResponse getVehicleById(Long id) {
@@ -109,21 +156,67 @@ public class VehicleService {
     }
 
     /**
-     * Retrieves a paginated list of vehicles mapped to response DTOs.
-     *
-     * @param pageable pagination and sorting parameters
-     * @return a Page of VehicleResponse DTOs
+     * Retrieves a paginated, sorted, and dynamically filtered list of vehicles.
+     * Supports search across vehicle number, company, brand, model, and driver name.
      */
     @Transactional(readOnly = true)
-    public Page<VehicleResponse> getVehicles(Pageable pageable) {
-        return vehicleRepository.findAll(pageable)
+    public Page<VehicleResponse> getVehicles(Pageable pageable, String search, String type, String status, Long driverId) {
+        Specification<Vehicle> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (search != null && !search.isBlank()) {
+                String term = "%" + search.trim().toLowerCase() + "%";
+                Predicate numMatch = cb.like(cb.lower(root.get("vehicleNumber")), term);
+                Predicate companyMatch = cb.like(cb.lower(root.get("company")), term);
+                Predicate brandMatch = cb.like(cb.lower(root.get("brand")), term);
+                Predicate modelMatch = cb.like(cb.lower(root.get("model")), term);
+                Predicate typeMatch = cb.like(cb.lower(root.get("type")), term);
+                Predicate driverMatch = cb.like(cb.lower(root.get("driver").get("fullName")), term);
+                predicates.add(cb.or(numMatch, companyMatch, brandMatch, modelMatch, typeMatch, driverMatch));
+            }
+
+            if (type != null && !type.isBlank() && !type.equalsIgnoreCase("ALL")) {
+                predicates.add(cb.equal(cb.lower(root.get("type")), type.trim().toLowerCase()));
+            }
+
+            if (status != null && !status.isBlank() && !status.equalsIgnoreCase("ALL")) {
+                String normalized = status.trim().toLowerCase();
+                if (normalized.contains("maintenance")) {
+                    predicates.add(cb.or(
+                            cb.equal(cb.lower(root.get("status")), "maintenance"),
+                            cb.equal(cb.lower(root.get("status")), "under maintenance"),
+                            cb.equal(cb.lower(root.get("status")), "under_maintenance")
+                    ));
+                } else {
+                    predicates.add(cb.equal(cb.lower(root.get("status")), normalized));
+                }
+            }
+
+            if (driverId != null) {
+                if (driverId == -1L) {
+                    predicates.add(cb.isNull(root.get("driver")));
+                } else {
+                    predicates.add(cb.equal(root.get("driver").get("id"), driverId));
+                }
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        return vehicleRepository.findAll(spec, pageable)
                 .map(VehicleResponse::fromEntity);
     }
 
     /**
+     * Backward-compatible getVehicles method for tests/callers without search/filter params.
+     */
+    @Transactional(readOnly = true)
+    public Page<VehicleResponse> getVehicles(Pageable pageable) {
+        return getVehicles(pageable, null, null, null, null);
+    }
+
+    /**
      * Retrieves all registered vehicles as DTOs.
-     *
-     * @return list of VehicleResponse DTOs
      */
     @Transactional(readOnly = true)
     public List<VehicleResponse> getAllVehicles() {
@@ -134,15 +227,20 @@ public class VehicleService {
 
     /**
      * Deletes a vehicle by its ID.
-     *
-     * @param id the ID of the vehicle to delete
-     * @throws ResourceNotFoundException if no vehicle exists with the given ID
      */
     public void deleteVehicle(Long id) {
-        if (!vehicleRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Vehicle not found with ID: " + id);
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Vehicle not found with ID: " + id));
+        vehicleDocumentRepository.deleteAll(vehicleDocumentRepository.findByVehicleIdOrderByExpiryDateAsc(id));
+        maintenanceRecordRepository.deleteAll(maintenanceRecordRepository.findByVehicleIdOrderByMaintenanceDateDesc(id));
+        vehicleRepository.delete(vehicle);
+    }
+
+    private String normalizeStatus(String status) {
+        if (status == null || status.isBlank()) {
+            return "Active";
         }
-        vehicleRepository.deleteById(id);
+        return status.trim();
     }
 
     private String sanitize(String value) {

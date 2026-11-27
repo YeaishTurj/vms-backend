@@ -2,9 +2,12 @@ package com.vms.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
@@ -14,6 +17,7 @@ import java.util.Objects;
  * Vehicle entity representing a managed vehicle in the VMS system.
  * Persisted in the 'vehicles' table with a database-enforced unique constraint
  * on the vehicle_number column.
+ * Now extended with Driver relationship for Driver-Vehicle assignment.
  */
 @Entity
 @Table(
@@ -44,7 +48,17 @@ public class Vehicle {
     private String model;
 
     @Column(name = "status", nullable = false, length = 32)
-    private String status;
+    private String status; // ACTIVE, INACTIVE, MAINTENANCE (or UNDER_MAINTENANCE)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "driver_id")
+    private Driver driver;
+
+    @jakarta.persistence.OneToMany(mappedBy = "vehicle", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+    private java.util.List<VehicleDocument> documents = new java.util.ArrayList<>();
+
+    @jakarta.persistence.OneToMany(mappedBy = "vehicle", cascade = jakarta.persistence.CascadeType.ALL, orphanRemoval = true)
+    private java.util.List<MaintenanceRecord> maintenanceRecords = new java.util.ArrayList<>();
 
     public Vehicle() {
     }
@@ -58,6 +72,16 @@ public class Vehicle {
         this.status = status;
     }
 
+    public Vehicle(String vehicleNumber, String company, String type, String brand, String model, String status, Driver driver) {
+        this.vehicleNumber = vehicleNumber;
+        this.company = company;
+        this.type = type;
+        this.brand = brand;
+        this.model = model;
+        this.status = status;
+        this.driver = driver;
+    }
+
     public Vehicle(Long id, String vehicleNumber, String company, String type, String brand, String model, String status) {
         this.id = id;
         this.vehicleNumber = vehicleNumber;
@@ -66,6 +90,17 @@ public class Vehicle {
         this.brand = brand;
         this.model = model;
         this.status = status;
+    }
+
+    public Vehicle(Long id, String vehicleNumber, String company, String type, String brand, String model, String status, Driver driver) {
+        this.id = id;
+        this.vehicleNumber = vehicleNumber;
+        this.company = company;
+        this.type = type;
+        this.brand = brand;
+        this.model = model;
+        this.status = status;
+        this.driver = driver;
     }
 
     public Long getId() {
@@ -124,6 +159,14 @@ public class Vehicle {
         this.status = status;
     }
 
+    public Driver getDriver() {
+        return driver;
+    }
+
+    public void setDriver(Driver driver) {
+        this.driver = driver;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -148,6 +191,7 @@ public class Vehicle {
                 ", brand='" + brand + '\'' +
                 ", model='" + model + '\'' +
                 ", status='" + status + '\'' +
+                ", driver=" + (driver != null ? driver.getFullName() : "null") +
                 '}';
     }
 }

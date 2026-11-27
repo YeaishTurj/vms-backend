@@ -71,6 +71,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/health", "/api/v1/health/**", "/health", "/health/**").permitAll()
                         // Protect all Vehicle fleet management endpoints
                         .requestMatchers("/vehicles/**", "/api/v1/vehicles/**").authenticated()
+                        .requestMatchers("/drivers/**", "/api/v1/drivers/**").authenticated()
+                        .requestMatchers("/documents/**", "/api/v1/documents/**").authenticated()
+                        .requestMatchers("/maintenance/**", "/api/v1/maintenance/**").authenticated()
+                        .requestMatchers("/dashboard/**", "/api/v1/dashboard/**").authenticated()
                         // All other endpoints require authentication
                         .anyRequest().authenticated()
                 )

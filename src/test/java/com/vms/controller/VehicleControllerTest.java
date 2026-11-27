@@ -108,7 +108,7 @@ class VehicleControllerTest {
         void getVehicles_paginated_shouldReturnPageResponse() throws Exception {
             Pageable pageable = PageRequest.of(0, 10);
             PageImpl<VehicleResponse> pageResult = new PageImpl<>(List.of(sampleResponse), pageable, 1);
-            when(vehicleService.getVehicles(any(Pageable.class))).thenReturn(pageResult);
+            when(vehicleService.getVehicles(any(Pageable.class), any(), any(), any(), any())).thenReturn(pageResult);
 
             mockMvc.perform(get("/vehicles")
                             .param("page", "0")
@@ -131,7 +131,7 @@ class VehicleControllerTest {
         void getVehicles_versionedRoute_shouldSucceed() throws Exception {
             Pageable pageable = PageRequest.of(0, 10);
             PageImpl<VehicleResponse> pageResult = new PageImpl<>(List.of(sampleResponse), pageable, 1);
-            when(vehicleService.getVehicles(any(Pageable.class))).thenReturn(pageResult);
+            when(vehicleService.getVehicles(any(Pageable.class), any(), any(), any(), any())).thenReturn(pageResult);
 
             mockMvc.perform(get("/api/v1/vehicles")
                             .accept(MediaType.APPLICATION_JSON))

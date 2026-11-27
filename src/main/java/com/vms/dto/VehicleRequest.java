@@ -8,6 +8,7 @@ import java.util.Objects;
 /**
  * Data Transfer Object for creating or updating a Vehicle.
  * Encapsulates client input with declarative validation constraints.
+ * Now supports optional driverId for Driver-Vehicle assignment.
  */
 public class VehicleRequest {
 
@@ -35,6 +36,8 @@ public class VehicleRequest {
     @Size(max = 32, message = "Status must not exceed 32 characters")
     private String status;
 
+    private Long driverId;
+
     public VehicleRequest() {
     }
 
@@ -45,6 +48,16 @@ public class VehicleRequest {
         this.brand = brand;
         this.model = model;
         this.status = status;
+    }
+
+    public VehicleRequest(String vehicleNumber, String company, String type, String brand, String model, String status, Long driverId) {
+        this.vehicleNumber = vehicleNumber;
+        this.company = company;
+        this.type = type;
+        this.brand = brand;
+        this.model = model;
+        this.status = status;
+        this.driverId = driverId;
     }
 
     public String getVehicleNumber() {
@@ -95,6 +108,14 @@ public class VehicleRequest {
         this.status = status;
     }
 
+    public Long getDriverId() {
+        return driverId;
+    }
+
+    public void setDriverId(Long driverId) {
+        this.driverId = driverId;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -105,12 +126,13 @@ public class VehicleRequest {
                 Objects.equals(type, that.type) &&
                 Objects.equals(brand, that.brand) &&
                 Objects.equals(model, that.model) &&
-                Objects.equals(status, that.status);
+                Objects.equals(status, that.status) &&
+                Objects.equals(driverId, that.driverId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(vehicleNumber, company, type, brand, model, status);
+        return Objects.hash(vehicleNumber, company, type, brand, model, status, driverId);
     }
 
     @Override
@@ -122,6 +144,7 @@ public class VehicleRequest {
                 ", brand='" + brand + '\'' +
                 ", model='" + model + '\'' +
                 ", status='" + status + '\'' +
+                ", driverId=" + driverId +
                 '}';
     }
 }

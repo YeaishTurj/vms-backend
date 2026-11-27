@@ -7,6 +7,7 @@ import java.util.Objects;
 /**
  * Data Transfer Object returned to API clients representing vehicle data.
  * Prevents direct exposure of JPA internal state and entity bindings.
+ * Extended with assigned driver details.
  */
 public class VehicleResponse {
 
@@ -17,6 +18,11 @@ public class VehicleResponse {
     private String brand;
     private String model;
     private String status;
+
+    private Long driverId;
+    private String driverName;
+    private String driverLicense;
+    private String driverPhone;
 
     public VehicleResponse() {
     }
@@ -31,6 +37,20 @@ public class VehicleResponse {
         this.status = status;
     }
 
+    public VehicleResponse(Long id, String vehicleNumber, String company, String type, String brand, String model, String status, Long driverId, String driverName, String driverLicense, String driverPhone) {
+        this.id = id;
+        this.vehicleNumber = vehicleNumber;
+        this.company = company;
+        this.type = type;
+        this.brand = brand;
+        this.model = model;
+        this.status = status;
+        this.driverId = driverId;
+        this.driverName = driverName;
+        this.driverLicense = driverLicense;
+        this.driverPhone = driverPhone;
+    }
+
     /**
      * Converts a {@link Vehicle} entity into a {@link VehicleResponse} DTO.
      *
@@ -41,7 +61,7 @@ public class VehicleResponse {
         if (vehicle == null) {
             return null;
         }
-        return new VehicleResponse(
+        VehicleResponse response = new VehicleResponse(
                 vehicle.getId(),
                 vehicle.getVehicleNumber(),
                 vehicle.getCompany(),
@@ -50,6 +70,13 @@ public class VehicleResponse {
                 vehicle.getModel(),
                 vehicle.getStatus()
         );
+        if (vehicle.getDriver() != null) {
+            response.setDriverId(vehicle.getDriver().getId());
+            response.setDriverName(vehicle.getDriver().getFullName());
+            response.setDriverLicense(vehicle.getDriver().getLicenseNumber());
+            response.setDriverPhone(vehicle.getDriver().getPhone());
+        }
+        return response;
     }
 
     public Long getId() {
@@ -108,6 +135,38 @@ public class VehicleResponse {
         this.status = status;
     }
 
+    public Long getDriverId() {
+        return driverId;
+    }
+
+    public void setDriverId(Long driverId) {
+        this.driverId = driverId;
+    }
+
+    public String getDriverName() {
+        return driverName;
+    }
+
+    public void setDriverName(String driverName) {
+        this.driverName = driverName;
+    }
+
+    public String getDriverLicense() {
+        return driverLicense;
+    }
+
+    public void setDriverLicense(String driverLicense) {
+        this.driverLicense = driverLicense;
+    }
+
+    public String getDriverPhone() {
+        return driverPhone;
+    }
+
+    public void setDriverPhone(String driverPhone) {
+        this.driverPhone = driverPhone;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -119,12 +178,13 @@ public class VehicleResponse {
                 Objects.equals(type, that.type) &&
                 Objects.equals(brand, that.brand) &&
                 Objects.equals(model, that.model) &&
-                Objects.equals(status, that.status);
+                Objects.equals(status, that.status) &&
+                Objects.equals(driverId, that.driverId);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, vehicleNumber, company, type, brand, model, status);
+        return Objects.hash(id, vehicleNumber, company, type, brand, model, status, driverId);
     }
 
     @Override
@@ -137,6 +197,7 @@ public class VehicleResponse {
                 ", brand='" + brand + '\'' +
                 ", model='" + model + '\'' +
                 ", status='" + status + '\'' +
+                ", driverName='" + driverName + '\'' +
                 '}';
     }
 }

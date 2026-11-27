@@ -35,6 +35,15 @@ class VehicleServiceTest {
     @Mock
     private VehicleRepository vehicleRepository;
 
+    @Mock
+    private com.vms.repository.DriverRepository driverRepository;
+
+    @Mock
+    private com.vms.repository.VehicleDocumentRepository vehicleDocumentRepository;
+
+    @Mock
+    private com.vms.repository.MaintenanceRecordRepository maintenanceRecordRepository;
+
     @InjectMocks
     private VehicleService vehicleService;
 
@@ -248,7 +257,7 @@ class VehicleServiceTest {
         void getVehicles_shouldReturnPaginatedResponses() {
             Pageable pageable = PageRequest.of(0, 10);
             Page<Vehicle> vehiclePage = new PageImpl<>(List.of(sampleVehicle), pageable, 1);
-            when(vehicleRepository.findAll(pageable)).thenReturn(vehiclePage);
+            when(vehicleRepository.findAll(any(org.springframework.data.jpa.domain.Specification.class), any(Pageable.class))).thenReturn(vehiclePage);
 
             Page<VehicleResponse> result = vehicleService.getVehicles(pageable);
 
@@ -306,17 +315,17 @@ class VehicleServiceTest {
         @Test
         @DisplayName("deleteVehicle deletes successfully when vehicle exists")
         void deleteVehicle_whenExists_shouldDelete() {
-            when(vehicleRepository.existsById(1L)).thenReturn(true);
+            when(vehicleRepository.findById(1L)).thenReturn(Optional.of(sampleVehicle));
 
             vehicleService.deleteVehicle(1L);
 
-            verify(vehicleRepository).deleteById(1L);
+            verify(vehicleRepository).delete(sampleVehicle);
         }
 
         @Test
         @DisplayName("deleteVehicle throws ResourceNotFoundException when vehicle does not exist")
         void deleteVehicle_whenNotFound_shouldThrowNotFoundException() {
-            when(vehicleRepository.existsById(999L)).thenReturn(false);
+            when(vehicleRepository.findById(999L)).thenReturn(Optional.empty());
 
             assertThrows(
                     ResourceNotFoundException.class,
