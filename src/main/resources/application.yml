@@ -1,6 +1,8 @@
 spring:
   application:
     name: vms-backend
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   data:
     web:
       pageable:

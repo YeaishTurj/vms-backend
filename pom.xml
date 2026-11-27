@@ -69,11 +69,11 @@
 			<scope>runtime</scope>
 		</dependency>
 
-		<!-- In-Memory H2 Database for Testing & Context Verification -->
+		<!-- In-Memory H2 Database for Testing & Local Run -->
 		<dependency>
 			<groupId>com.h2database</groupId>
 			<artifactId>h2</artifactId>
-			<scope>test</scope>
+			<scope>runtime</scope>
 		</dependency>
 
 		<!-- Spring Boot Starter Test (JUnit 5, Mockito, AssertJ) -->
