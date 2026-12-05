@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -55,6 +56,7 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     @Override
+    @Transactional
     public void run(String... args) {
         initUsers();
         initDrivers();
@@ -238,8 +240,10 @@ public class DataInitializer implements CommandLineRunner {
         if (vehicles.isEmpty()) return;
 
         Set<String> existingKeys = new HashSet<>();
-        for (MaintenanceRecord r : maintenanceRepository.findAll()) {
-            existingKeys.add(r.getVehicle().getVehicleNumber() + "|" + r.getMaintenanceType() + "|" + r.getWorkshop());
+        for (MaintenanceRecord r : maintenanceRepository.findRecentMaintenanceRecords()) {
+            if (r.getVehicle() != null) {
+                existingKeys.add(r.getVehicle().getVehicleNumber() + "|" + r.getMaintenanceType() + "|" + r.getWorkshop());
+            }
         }
 
         LocalDate today = LocalDate.now();
