@@ -50,22 +50,19 @@ public class VehicleDocumentService {
 
         if (file != null && !file.isEmpty()) {
             try {
-                Path uploadPath = Paths.get(UPLOAD_DIR);
-                if (!Files.exists(uploadPath)) {
-                    Files.createDirectories(uploadPath);
-                }
+                Path uploadPath = resolveUploadDirectory();
 
                 String originalFilename = file.getOriginalFilename();
                 String ext = originalFilename != null && originalFilename.contains(".")
                         ? originalFilename.substring(originalFilename.lastIndexOf("."))
                         : "";
                 String storedName = "doc_" + vehicleId + "_" + UUID.randomUUID().toString().substring(0, 8) + ext;
-                Path targetLocation = uploadPath.resolve(storedName);
+                Path targetLocation = uploadPath.resolve(storedName).normalize();
                 Files.copy(file.getInputStream(), targetLocation, StandardCopyOption.REPLACE_EXISTING);
 
                 fileName = originalFilename != null ? originalFilename : storedName;
                 filePath = targetLocation.toString();
-                fileType = file.getContentType();
+                fileType = resolveContentType(fileName, file.getContentType());
                 fileSize = file.getSize();
             } catch (IOException ex) {
                 throw new RuntimeException("Could not store uploaded document file: " + ex.getMessage(), ex);
@@ -180,5 +177,37 @@ public class VehicleDocumentService {
 
     private String sanitize(String value) {
         return value != null ? value.trim() : null;
+    }
+
+    private Path resolveUploadDirectory() throws IOException {
+        Path primary = Paths.get(UPLOAD_DIR).toAbsolutePath().normalize();
+        try {
+            Files.createDirectories(primary);
+            if (Files.isWritable(primary)) {
+                return primary;
+            }
+        } catch (IOException ignored) {
+        }
+
+        Path fallback = Paths.get(System.getProperty("java.io.tmpdir"), "vms-uploads", "documents")
+                .toAbsolutePath()
+                .normalize();
+        Files.createDirectories(fallback);
+        return fallback;
+    }
+
+    private String resolveContentType(String fileName, String providedContentType) {
+        if (providedContentType != null && !providedContentType.isBlank()
+                && !"application/octet-stream".equalsIgnoreCase(providedContentType)) {
+            return providedContentType;
+        }
+        String lower = fileName != null ? fileName.toLowerCase() : "";
+        if (lower.endsWith(".pdf")) return "application/pdf";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".webp")) return "image/webp";
+        return providedContentType != null && !providedContentType.isBlank()
+                ? providedContentType
+                : "application/octet-stream";
     }
 }

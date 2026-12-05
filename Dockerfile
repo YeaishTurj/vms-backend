@@ -22,8 +22,10 @@ RUN ./mvnw clean package -DskipTests
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 
-# Run as non-root user
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup
+# Run as non-root user and prepare writable uploads directory
+RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
+    && mkdir -p /app/uploads/documents \
+    && chown -R appuser:appgroup /app
 USER appuser
 
 # Copy JAR from build stage
